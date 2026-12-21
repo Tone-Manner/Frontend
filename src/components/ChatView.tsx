@@ -81,7 +81,7 @@ export function ChatView({ room, onRoomGone }: Props) {
       const status = errorStatus(err)
       if (status === 404) onRoomGone()
       // 400/404/409는 같은 요청을 반복해도 결과가 같으므로 재시도 대상이 아니다
-      const retryable = status === undefined || status === 502 || status === 503 || status === 504
+      const retryable = status === undefined || status === 429 || status === 502 || status === 503 || status === 504
       setFailure({ text, message: errorMessage(err), retryable })
     }
   }
