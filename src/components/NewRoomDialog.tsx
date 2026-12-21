@@ -1,9 +1,10 @@
 import { X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { validateRelation } from '../constants'
-import { RelationPicker } from './RelationPicker'
+import { useModal } from '../hooks/useModal'
+import { RelationPicker, type Relation } from './RelationPicker'
 
 interface Props {
   onCreate: (relation: string) => Promise<void>
@@ -11,23 +12,19 @@ interface Props {
 }
 
 export function NewRoomDialog({ onCreate, onClose }: Props) {
-  const [relation, setRelation] = useState('')
+  const [relation, setRelation] = useState<Relation>({ text: '', custom: false })
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModal(dialogRef, onClose)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const invalid = validateRelation(relation) !== null
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const invalid = validateRelation(relation.text) !== null
 
   async function submit() {
     setBusy(true)
     setError(null)
     try {
-      await onCreate(relation.trim())
+      await onCreate(relation.text.trim())
     } catch (err) {
       // 403(무료 한도 초과)은 서버 문구에 방 삭제/업그레이드 안내가 들어 있다
       setError(errorMessage(err))
@@ -47,11 +44,13 @@ export function NewRoomDialog({ onCreate, onClose }: Props) {
         initial={{ scale: 0.96, y: 8 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.96, y: 8 }}
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="새 대화 만들기"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900"
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl outline-none dark:bg-zinc-900"
       >
         <div className="mb-1 flex items-center justify-between">
           <h2 className="text-lg font-semibold">누구에게 보낼 말인가요?</h2>

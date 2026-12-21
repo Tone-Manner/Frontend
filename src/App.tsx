@@ -6,14 +6,16 @@ import { chatApi, userApi } from './api/endpoints'
 import type { Me, Room } from './api/types'
 import { AuthPage } from './components/AuthPage'
 import { ChatView } from './components/ChatView'
+import { Drawer } from './components/Drawer'
 import { NewRoomDialog } from './components/NewRoomDialog'
 import { Sidebar } from './components/Sidebar'
 import { useAuth } from './hooks/useAuth'
 
 export default function App() {
-  const { loggedIn, login, signup, logout } = useAuth()
-  if (!loggedIn) return <AuthPage onLogin={login} onSignup={signup} />
-  return <Workspace onLogout={logout} />
+  const { user, login, signup, logout } = useAuth()
+  if (user === null) return <AuthPage onLogin={login} onSignup={signup} />
+  // 다른 탭에서 계정이 바뀌면 이전 계정의 화면 상태를 버리도록 key로 다시 만든다
+  return <Workspace key={user} onLogout={logout} />
 }
 
 function Workspace({ onLogout }: { onLogout: () => void }) {
@@ -61,6 +63,8 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
     await reload()
   }
 
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
+
   const selected = rooms.find((r) => r.id === selectedId) ?? null
 
   return (
@@ -78,9 +82,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
         />
       </div>
       {drawerOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" onClick={() => setDrawerOpen(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div className="relative h-full w-72" onClick={(e) => e.stopPropagation()}>
+        <Drawer onClose={closeDrawer}>
             <Sidebar
               me={me}
               rooms={rooms}
@@ -89,12 +91,14 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
                 setSelectedId(id)
                 setDrawerOpen(false)
               }}
-              onNew={() => setDialogOpen(true)}
+              onNew={() => {
+                setDrawerOpen(false)
+                setDialogOpen(true)
+              }}
               onDelete={deleteRoom}
               onLogout={onLogout}
             />
-          </div>
-        </div>
+        </Drawer>
       )}
 
       <main className="flex min-w-0 flex-1 flex-col">

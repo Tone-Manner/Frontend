@@ -24,6 +24,7 @@ export function ChatView({ room, onRoomGone }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0) // 값을 바꾸면 목록을 다시 불러온다
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<string | null>(null) // 전송 중인 사용자 문장
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -34,7 +35,12 @@ export function ChatView({ room, onRoomGone }: Props) {
     let cancelled = false
     chatApi
       .messages(room.id)
-      .then((list) => !cancelled && setMessages(list))
+      .then((list) => {
+        if (cancelled) return
+        setMessages(list)
+        // "다시 불러오기"로 성공하면 사라진 버튼 대신 입력창으로 포커스를 옮긴다
+        if (loadAttempt > 0) textareaRef.current?.focus()
+      })
       .catch((err) => {
         if (cancelled) return
         if (errorStatus(err) === 404) onRoomGone()
@@ -44,7 +50,7 @@ export function ChatView({ room, onRoomGone }: Props) {
     return () => {
       cancelled = true
     }
-  }, [room.id, onRoomGone])
+  }, [room.id, onRoomGone, loadAttempt])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -60,7 +66,8 @@ export function ChatView({ room, onRoomGone }: Props) {
 
   const sending = pending !== null && failure === null
   const trimmedLength = input.trim().length
-  const canSend = !sending && failure === null && trimmedLength >= CONTENT_MIN && input.length <= CONTENT_MAX
+  // 목록을 불러오기 전에 보내면 늦게 도착한 목록이 전송 결과를 덮어쓸 수 있다
+  const canSend = !loading && loadError === null && !sending && failure === null && trimmedLength >= CONTENT_MIN && input.length <= CONTENT_MAX
 
   async function send(text: string) {
     setPending(text)
@@ -77,6 +84,12 @@ export function ChatView({ room, onRoomGone }: Props) {
       const retryable = status === undefined || status === 502 || status === 503 || status === 504
       setFailure({ text, message: errorMessage(err), retryable })
     }
+  }
+
+  function reloadMessages() {
+    setLoading(true)
+    setLoadError(null)
+    setLoadAttempt((n) => n + 1)
   }
 
   function submit() {
@@ -99,11 +112,18 @@ export function ChatView({ room, onRoomGone }: Props) {
     <div className="flex h-full flex-col">
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
-          {loading && <p className="text-center text-sm text-zinc-400">불러오는 중…</p>}
+          {loading && <p role="status" className="text-center text-sm text-zinc-400">불러오는 중…</p>}
           {loadError && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-center text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
-              {loadError}
-            </p>
+            <div role="alert" className="rounded-xl bg-red-50 p-3 text-center text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+              <p>{loadError}</p>
+              <button
+                type="button"
+                onClick={reloadMessages}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+              >
+                <RotateCcw size={13} /> 다시 불러오기
+              </button>
+            </div>
           )}
           {empty && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-20 text-center">
